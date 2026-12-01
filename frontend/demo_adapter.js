@@ -13,9 +13,12 @@
     .filter(task => task && !['completed', '완료'].includes(String(task.status || '').toLowerCase()))
     .map(task => task.title).filter(Boolean))];
   const latestEventPrerequisite = events => events.filter(event => event.prerequisite).at(-1)?.prerequisite || null;
-  const notesForEvents = events => events.filter(event => String(event.memo || '').trim()).map(event => ({
-    eventId:event.event_id, text:String(event.memo).trim(), action:event.action || event.subject || '', slackTs:event.slack_ts,
-  }));
+  const notesForEvents = events => [...new Map(events
+    .map(event => ({event, text:String(event.memo || '').trim()}))
+    .filter(({text}) => text && !/그래프 내 구조적 대비|다른 Task 의존성은 낮은 독립 운영 업무/.test(text))
+    .map(({event,text}) => [text, {
+      eventId:event.event_id, text, action:event.action || event.subject || '', slackTs:event.slack_ts,
+    }])).values()];
 
   function attach(data) {
     const works = data.works || [], tasks = data.tasks || [], events = data.events || [];
