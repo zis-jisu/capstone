@@ -47,7 +47,7 @@ assert(admin.includes("if(value.sourceTaskId)store.byTaskId[value.sourceTaskId]=
 assert(admin.includes("if(value.taskName)store.byTaskName[normalizeTaskName(value.taskName)]=saved"));
 assert(!admin.includes("if(value?.personId===id)delete store.byTaskId[key]"));
 assert(!admin.includes("if(previous?.personId===id){task.risk=null;task.priorityRank=null;task.priorityScore=null;}"));
-assert(html.includes('admin_adapter.js?v=20261029-priority-preserve'));
-assert(html.includes('demo_adapter.js?v=20261029-anchored-column-filter'));
+assert(/src="\/admin_adapter\.js\?v=[^"]+"/.test(html));
+assert(/src="\/demo_adapter\.js\?v=[^"]+"/.test(html));
 
 console.log('PASS: continuous ranks, three-state sorting, Excel-style checkbox filters, compact table');

@@ -6,8 +6,8 @@ import unittest
 from unittest.mock import Mock, patch
 
 from fastapi import HTTPException
-from src.agent_db_chat import DBChatRequest, approved_handover, ask_db_agent
-from test_agent_db_chat import fixture
+from rag.agent_db_chat import DBChatRequest, approved_handover, ask_db_agent
+from tests.rag_tests.test_agent_db_chat import fixture
 
 
 class HandoverAgentTest(unittest.TestCase):
@@ -23,13 +23,13 @@ class HandoverAgentTest(unittest.TestCase):
             patch.dict(sys.modules, {'src.demo_frontend': module}),
             patch.dict(os.environ, {'API_ACCESS_TOKEN': 'test', 'AGENT_DB_ENABLED': '1',
                                     'OPENAI_API_KEY': 'fake'}, clear=True),
-            patch('src.agent_db_chat.verified_actor', return_value={'person_id': 'U999'}),
-            patch('src.agent_db_chat.configured_stores', return_value=(self.store, self.store)),
+            patch('rag.agent_db_chat.verified_actor', return_value={'person_id': 'U999'}),
+            patch('rag.agent_db_chat.configured_stores', return_value=(self.store, self.store)),
         ]
         for item in self.patches:
             item.start()
             self.addCleanup(item.stop)
-        self.model = patch('src.agent_db_chat.call_text', return_value=('확인 요청이 남아 있습니다. [S1]', {})).start()
+        self.model = patch('rag.agent_db_chat.call_text', return_value=('확인 요청이 남아 있습니다. [S1]', {})).start()
         self.addCleanup(patch.stopall)
         self.request = DBChatRequest(question='다음 할 일은?', task_id='TASK-00080')
 

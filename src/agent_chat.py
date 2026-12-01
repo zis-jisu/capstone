@@ -181,5 +181,5 @@ def ask_agent(req: ChatRequest, authorization: str | None = Header(default=None)
 
 
 # The existing frontend route is unchanged; DB retrieval requires a separate request.
-from src.agent_db_chat import router as db_chat_router
+from rag.agent_db_chat import router as db_chat_router
 router.include_router(db_chat_router)

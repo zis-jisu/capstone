@@ -2,7 +2,7 @@ const assert=require('assert');
 const fs=require('fs');
 const vm=require('vm');
 const path=require('path');
-const code=fs.readFileSync(path.join(__dirname,'../frontend/agent_db_ui.js'),'utf8');
+const code=fs.readFileSync(path.join(__dirname,'../../frontend/agent_db_ui.js'),'utf8');
 class Element{
  constructor(tag='div'){this.tag=tag;this.children=[];this.value='';this._text='';this.classList={contains:()=>false};}
  append(...nodes){this.children.push(...nodes)}

@@ -1,6 +1,6 @@
 선택 Task의 DB Slack 원문 연결 — 검토용, 미배포
 
-새 파일: src/agent_db_chat.py
+새 파일: rag/agent_db_chat.py
 연결 위치: src/agent_chat.py에서 기존 router에 새 router 포함.
 새 API: POST /api/chat/db
 기존 POST /api/chat과 프론트 호출은 변경하지 않음.
@@ -58,7 +58,7 @@ text_truncated 또는 messages_limited가 있으면 일부 원문 조회임을 �
 - Work 전체 순위는 여전히 미지원. Task 원문 조회가 Work ML 순위를 제공하지 않음.
 
 검증
-python -m unittest discover -s tests -p test_agent_db_chat.py -v
+python -m unittest discover -s tests -t . -p test_agent_db_chat.py -v
 외부 DB/LLM 없이 가상 저장소와 모의 모델로 동작 확인.
 현재 코드에서는 GET 조회만 사용하며 DB 스키마 생성/수정/삭제를 수행하지 않음.
 2026-11-03 승인 연동 후 Python 40개 및 Node UI 검사 통과.

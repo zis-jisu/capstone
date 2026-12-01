@@ -1,6 +1,6 @@
 import unittest
 
-from src.agent_retrieval import retrieve_task_evidence
+from rag.agent_retrieval import retrieve_task_evidence
 
 
 class FakeStore:

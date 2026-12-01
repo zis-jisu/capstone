@@ -21,5 +21,5 @@
 ## 현재 제한
 
 - 브라우저가 전달하는 Task 문맥은 서버가 검증한 DB 사실이 아니다.
-- `src/agent_retrieval.py`의 Task → Event → Slack 원문 검색은 읽기 전용으로 유지하지만 `/api/chat`에는 아직 연결하지 않는다.
+- `rag/agent_retrieval.py`의 Task → Event → Slack 원문 검색은 읽기 전용으로 유지하지만 `/api/chat`에는 아직 연결하지 않는다.
 - RAG를 연결하기 전 서버 측 사용자 인증과 Task 접근 권한 검사가 필요하다.

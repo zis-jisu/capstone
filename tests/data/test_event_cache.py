@@ -3,7 +3,7 @@ import tempfile
 import unittest
 
 from src.pipeline import run_pipeline
-from tests.test_integration import source, model_call
+from tests.data.test_integration import source, model_call
 
 
 class EventCacheTests(unittest.TestCase):

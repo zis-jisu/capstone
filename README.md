@@ -21,13 +21,15 @@ Slack 메시지 → Event 추출 → Task/Work 연결 → Supabase
 | 경로 | 내용 |
 | --- | --- |
 | `src/` | Slack 수집, LLM 추출, Supabase 저장, 웹/API |
+| `rag/` | Task 근거 검색과 DB·Slack 원문 기반 답변 |
 | `frontend/` | 인수인계 및 관리자 화면의 HTML·JavaScript |
 | `prompts/` | Event·Task·Work 추출 프롬프트 |
 | `ml/` | R-GAE API, Dockerfile, SQL, 테스트, [상세 문서](ml/README.md) |
 | `ml/experiments/` | 최종 역할 가중 1-hop 노트북, 재현 스크립트, 입력 그래프, 성능 결과 |
 | `graph/` | 합성 그래프 예시와 [실험 스크립트](graph/README.md) |
 | `supabase/migrations/` | 앱 데이터베이스 변경 파일 |
-| `tests/`, `ml/tests/` | 웹/API 및 ML 테스트 |
+| `tests/` | `rag_tests`, `chat`, `handover`, `dashboard`, `data`, `ml` 분야별 웹/API 테스트 |
+| `ml/tests/` | ML 서비스 테스트 |
 
 ## 로컬 실행
 
@@ -91,10 +93,11 @@ Slack OAuth 로그인은 `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_REDIRE
 저장소 루트에서:
 
 ```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -q
-node --test tests/*.cjs tests/*.js
+.\.venv\Scripts\python.exe -m unittest discover -s tests -t . -q
+$jsTests = (Get-ChildItem tests -Recurse -File | Where-Object { $_.Extension -in '.cjs', '.js' }).FullName
+node --test $jsTests
 cd ml
-.\.venv\Scripts\python.exe -m unittest discover -s tests -q
+.\.venv\Scripts\python.exe -m unittest discover -s tests -t . -q
 ```
 
-앱의 Python 테스트 124개, 프론트 테스트 6개, ML 테스트 10개를 확인했습니다.
+Python 테스트는 분야별 하위 폴더까지 탐색하고, 프론트 테스트도 모든 하위 폴더에서 실행합니다.

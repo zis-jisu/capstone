@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import patch
 
 from fastapi import HTTPException
-from src.agent_db_chat import DBChatRequest, ask_db_agent, chat_config, configured_stores, read_task_messages
+from rag.agent_db_chat import DBChatRequest, ask_db_agent, chat_config, configured_stores, read_task_messages
 
 
 class MemoryStore:
@@ -50,7 +50,7 @@ def fixture():
 class DBRetrievalTest(unittest.TestCase):
     def setUp(self):
         # Unit tests never contact the real handover database.
-        self.handover_patch = patch('src.agent_db_chat.approved_handover', return_value=False)
+        self.handover_patch = patch('rag.agent_db_chat.approved_handover', return_value=False)
         self.handover = self.handover_patch.start()
         self.addCleanup(self.handover_patch.stop)
 
@@ -166,9 +166,9 @@ class DBChatTest(unittest.TestCase):
 
     def invoke(self, store, answer='이미지는 완료했고 링크 확인이 필요합니다. [S1]'):
         with patch.dict(os.environ, self.env, clear=True), patch(
-            'src.agent_db_chat.verified_actor', return_value={'person_id': 'U123'}
-        ), patch('src.agent_db_chat.configured_stores', return_value=(store, store)), patch(
-            'src.agent_db_chat.call_text', return_value=(answer, {})
+            'rag.agent_db_chat.verified_actor', return_value={'person_id': 'U123'}
+        ), patch('rag.agent_db_chat.configured_stores', return_value=(store, store)), patch(
+            'rag.agent_db_chat.call_text', return_value=(answer, {})
         ) as call:
             result = ask_db_agent(self.req, None, 'Bearer test')
         return result, call
@@ -198,8 +198,8 @@ class DBChatTest(unittest.TestCase):
 
     def test_shared_demo_login_is_not_person_authorization(self):
         with patch.dict(os.environ, self.env, clear=True), patch(
-            'src.agent_db_chat.verified_actor', side_effect=HTTPException(401, 'Sign in')
-        ), patch('src.agent_db_chat.configured_stores') as stores:
+            'rag.agent_db_chat.verified_actor', side_effect=HTTPException(401, 'Sign in')
+        ), patch('rag.agent_db_chat.configured_stores') as stores:
             with self.assertRaises(HTTPException) as caught:
                 ask_db_agent(self.req, None, 'Bearer test')
             self.assertEqual(caught.exception.status_code, 401)
@@ -207,7 +207,7 @@ class DBChatTest(unittest.TestCase):
 
     def test_disabled_by_default(self):
         with patch.dict(os.environ, {'API_ACCESS_TOKEN': 'test'}, clear=True), patch(
-            'src.agent_db_chat.verified_actor'
+            'rag.agent_db_chat.verified_actor'
         ) as actor:
             with self.assertRaises(HTTPException) as caught:
                 ask_db_agent(self.req, None, 'Bearer test')
@@ -216,8 +216,8 @@ class DBChatTest(unittest.TestCase):
 
     def test_provider_errors_do_not_expose_details(self):
         with patch.dict(os.environ, self.env, clear=True), patch(
-            'src.agent_db_chat.verified_actor', return_value={'person_id': 'U123'}
-        ), patch('src.agent_db_chat.configured_stores', side_effect=RuntimeError('private URL/key')):
+            'rag.agent_db_chat.verified_actor', return_value={'person_id': 'U123'}
+        ), patch('rag.agent_db_chat.configured_stores', side_effect=RuntimeError('private URL/key')):
             with self.assertRaises(HTTPException) as caught:
                 ask_db_agent(self.req, None, 'Bearer test')
         self.assertEqual(caught.exception.status_code, 502)

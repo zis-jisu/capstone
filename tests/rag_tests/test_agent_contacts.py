@@ -6,8 +6,8 @@ from unittest.mock import Mock, patch
 
 from src.agent_contacts import ContactContext, contact_answer, contact_question
 from src.agent_chat import ChatRequest, ask_agent
-from src.agent_db_chat import DBChatRequest, answer_db_context, db_contact_context
-from test_agent_db_chat import fixture
+from rag.agent_db_chat import DBChatRequest, answer_db_context, db_contact_context
+from tests.rag_tests.test_agent_db_chat import fixture
 
 
 def context():
