@@ -18,6 +18,8 @@ const renderCode = index.slice(index.indexOf('function renderEventNotes('), inde
 const context = {escSvg: value => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')};
 vm.runInNewContext(renderCode, context);
 assert.match(context.renderEventNotes({notes}), /해당 원고 기준으로 준비/);
+assert.doesNotMatch(context.renderEventNotes({notes}), /딜러 배포 자료 준비|2026\./);
+assert.doesNotMatch(context.renderEventNotes({notes: [{text: '증빙 파일 정리', slackTs: null, action: '증빙 파일 정리'}]}), /·/);
 assert.match(context.renderEventNotes({notes: []}), /등록된 유의사항이 없습니다/);
 assert.match(context.renderEventNotes({notes: [{text: '<script>', slackTs: null}]}), /&lt;script&gt;/);
 assert.match(index, /id:'notes',label:'유의사항'/);

@@ -642,8 +642,7 @@ function renderEventNotes(t){
  const notes=Array.isArray(t.notes)?t.notes:[];
  if(!notes.length)return '<div class="rounded-2xl bg-[#F8F9FA] p-6 text-center text-[13px] text-[#8B95A1]">이 업무에 등록된 유의사항이 없습니다.</div>';
  return '<div class="space-y-3">'+notes.map(note=>{
-  const time=Number(note.slackTs)?new Date(Number(note.slackTs)*1000).toLocaleString('ko-KR'):'';
-  return '<section class="rounded-2xl border border-[#E5E8EB] bg-white p-4"><div class="text-[11px] text-[#8B95A1]">'+escSvg(time)+(note.action?' · '+escSvg(note.action):'')+'</div><p class="mt-2 whitespace-pre-wrap text-[13px] leading-relaxed text-[#333D4B]">'+escSvg(note.text)+'</p></section>';
+  return '<section class="rounded-2xl border border-[#E5E8EB] bg-white p-4"><p class="whitespace-pre-wrap text-[13px] leading-relaxed text-[#333D4B]">'+escSvg(note.text)+'</p></section>';
  }).join('')+'</div>';
 }
 function renderDetail(){
