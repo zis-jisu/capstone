@@ -15,8 +15,8 @@ def snapshot():
 
 
 class SelectedWorkResponseTests(unittest.TestCase):
-    def response(self, selection, grants=None):
-        data = snapshot();store = Mock();store.snapshot.return_value = data
+    def response(self, selection, grants=None, assigned=None, data=None):
+        data = data or snapshot();store = Mock();store.snapshot.return_value = data
         api.app.dependency_overrides[api.demo_auth] = lambda: True
         api.app.dependency_overrides[api.slack_actor] = lambda: None if grants is None else {'person_id': 'WON'}
         try:
@@ -25,6 +25,7 @@ class SelectedWorkResponseTests(unittest.TestCase):
                  patch.object(api, '_overlay_original_work', return_value=(data, set(), {'events': []})), \
                  patch.object(api, '_all_messages', return_value=[{'message_id': 'S'+x, 'text': x} for x in ['A','B','O']]), \
                  patch.object(api, '_handover_db', return_value=[{'work_id': x} for x in grants or []]), \
+                 patch.object(api, '_manager_assignment_grants', return_value=assigned or []), \
                  patch.object(api, 'export_graph', side_effect=lambda s: {'metadata': {'num_nodes': len(s['works'])}}):
                 return TestClient(api.app).get('/api/demo/data', params={'work_ids': selection})
         finally:
@@ -48,3 +49,27 @@ class SelectedWorkResponseTests(unittest.TestCase):
 
     def test_invalid_ids_rejected(self):
         self.assertEqual(self.response('WORK-A),WORK-B').status_code, 422)
+
+    def test_manager_assignment_preserves_completed_task_and_event_only(self):
+        data = snapshot()
+        data['tasks'] = [
+            {'task_id': 'TA', 'status': 'in_progress'},
+            {'task_id': 'TD', 'status': 'completed'},
+            {'task_id': 'TX', 'status': 'waiting'},
+            {'task_id': 'TB', 'status': 'waiting'},
+        ]
+        data['events'].extend([{'event_id': 'ED', 'source_id': 'SD'},
+                               {'event_id': 'EX', 'source_id': 'SX'}])
+        data['edges'].extend([
+            {'source_id': 'WORK-A', 'source_type': 'Work', 'target_id': task_id,
+             'target_type': 'Task', 'relation': 'HAS_TASK'}
+            for task_id in ('TD', 'TX')
+        ] + [
+            {'source_id': task_id, 'source_type': 'Task', 'target_id': 'E' + task_id[-1],
+             'target_type': 'Event', 'relation': 'HAS_EVENT'}
+            for task_id in ('TD', 'TX')
+        ])
+        result = self.response('WORK-A', grants=[], assigned=[{
+            'work_id': 'WORK-A', 'task_ids': ['TA']}], data=data).json()
+        self.assertEqual({task['task_id'] for task in result['tasks']}, {'TA', 'TD'})
+        self.assertEqual({event['event_id'] for event in result['events']}, {'EA', 'ED'})

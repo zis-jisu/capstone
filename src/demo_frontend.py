@@ -226,6 +226,14 @@ def demo_data(work_ids: str = '', _=Depends(demo_auth), actor=Depends(slack_acto
         allowed_task_ids.update(e['target_id'] for e in snapshot['edges']
             if e['source_type'] == 'Work' and e['source_id'] in approved_works
             and e['relation'] == 'HAS_TASK')
+        # Preserve completed Work history for a manager-assigned recipient.
+        # Other unfinished Tasks remain limited to the assigned Task IDs.
+        completed_ids = {t['task_id'] for t in snapshot['tasks']
+                         if str(t.get('status', '')).strip().lower() in ('completed', '완료')}
+        assigned_works = {g['work_id'] for g in assigned}
+        allowed_task_ids.update(e['target_id'] for e in snapshot['edges']
+            if e['source_type'] == 'Work' and e['source_id'] in assigned_works
+            and e['relation'] == 'HAS_TASK' and e['target_id'] in completed_ids)
         snapshot, messages = _filter_work_data(snapshot, messages, allowed_work_ids, allowed_task_ids)
         graph = export_graph(snapshot)
     if work_ids:
@@ -886,6 +894,23 @@ def _manager_assignment_grants(receiver_id, snapshot=None):
     return list(grouped.values())
 
 
+def _handover_person_names(rows):
+    """Resolve display names from both datasets without exposing unrelated profiles."""
+    ids = {str(row.get(key) or '') for row in rows
+           for key in ('requester_id', 'source_person_id', 'approved_by')}
+    ids = {value for value in ids if re.fullmatch(r'[A-Za-z0-9_-]{1,90}', value)}
+    if not ids:
+        return {}
+    person_filter = 'in.(' + ','.join(sorted(ids)) + ')'
+    names = {}
+    for store in (_frontend_store(), SupabaseStore()):
+        for person in store.request('persons', params={
+                'select': 'person_id,name', 'person_id': person_filter}):
+            if person.get('name'):
+                names[person['person_id']] = person['name']
+    return names
+
+
 @app.get('/api/demo/received-priorities')
 def received_priorities(recipient_id: str = '', _=Depends(demo_auth), actor=Depends(slack_actor)):
     receiver = actor['person_id'] if actor else (recipient_id if not slack_login_enabled() else '')
@@ -905,7 +930,7 @@ def demo_handover_list(_=Depends(demo_auth), actor=Depends(slack_actor), recipie
     receiver = actor['person_id'] if actor else (recipient_id if not slack_login_enabled() else '')
     if receiver:
         rows.extend(_manager_assignment_grants(receiver))
-    return {'requests': rows}
+    return {'requests': rows, 'person_names': _handover_person_names(rows)}
 
 @app.post('/api/demo/handover-requests', status_code=201)
 def demo_handover_create(body: DemoHandoverRequest, _=Depends(demo_auth), actor=Depends(slack_actor)):

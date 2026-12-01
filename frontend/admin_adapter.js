@@ -206,11 +206,16 @@
   if(!res.ok){let d='';try{d=(await res.json()).detail||'';}catch(_){}throw new Error(d||('인수인계 요청 실패 (HTTP '+res.status+')'));}
   return res.json();
  }
- async function load(){return (await api(PERSON_IDS[actor]?'?recipient_id='+encodeURIComponent(PERSON_IDS[actor]):'')).requests.map(r=>({
-  id:r.request_id,requester:Object.keys(PERSON_IDS).find(name=>PERSON_IDS[name]===r.requester_id)||r.requester_id,owner:Object.keys(PERSON_IDS).find(name=>PERSON_IDS[name]===r.source_person_id)||r.source_person_id,workId:r.work_id,
-  title:window.handoverWorkTitles?.[r.work_id]||r.work_id,status:(actor==='팀장'&&!verifiedMode&&r.status==='pending'&&managerApprovals()[r.request_id])||r.status,approvedBy:(actor==='팀장'&&!verifiedMode&&r.status==='pending'&&managerApprovals()[r.request_id])?'팀장 (UI 시연)':Object.keys(PERSON_IDS).find(name=>PERSON_IDS[name]===r.approved_by)||r.approved_by||'-',
-  requesterId:r.requester_id,sourceId:r.source_person_id
- }));}
+ async function load(){
+  const data=await api(PERSON_IDS[actor]?'?recipient_id='+encodeURIComponent(PERSON_IDS[actor]):'');
+  const names=data.person_names||{};
+  const displayName=(id,fallback)=>names[id]||Object.keys(PERSON_IDS).find(name=>PERSON_IDS[name]===id)||fallback;
+  return data.requests.map(r=>({
+   id:r.request_id,requester:displayName(r.requester_id,'인수자 미확인'),owner:displayName(r.source_person_id,'인계자 미확인'),workId:r.work_id,
+   title:window.handoverWorkTitles?.[r.work_id]||r.work_id,status:(actor==='팀장'&&!verifiedMode&&r.status==='pending'&&managerApprovals()[r.request_id])||r.status,approvedBy:(actor==='팀장'&&!verifiedMode&&r.status==='pending'&&managerApprovals()[r.request_id])?'팀장 (UI 시연)':displayName(r.approved_by,'-'),
+   requesterId:r.requester_id,sourceId:r.source_person_id,verificationMethod:r.verification_method||null
+  }));
+ }
  async function updateInboxBadge(){
   const badge=el('handover-inbox-count');if(!badge)return;
   try{
@@ -298,10 +303,31 @@
   if(!personId)return message('현재 사용자 정보를 확인할 수 없습니다.');
   try{
    // Only the recipient's own incoming handovers. Never show the owner's sent approvals.
-   const rows=(await load()).filter(r=>r.requesterId===personId);
-   panel('인수받은 업무',rows.length?rows.map(r=>'<div class="mb-3 rounded-2xl border border-[#E5E8EB] p-4"><div class="flex items-center justify-between gap-2"><b>'+safe(r.owner)+'님의 업무</b>'+approvalBadge(r.status)+'</div><div class="mt-2 text-[13px]">'+safe(r.title)+'</div>'+(r.status==='approved'?'<button data-open="'+safe(r.id)+'" class="mt-3 rounded-xl bg-[#3182F6] px-4 py-2 text-[12px] font-bold text-white">이어받은 업무 보기</button>':'')+'</div>').join(''):'<div class="rounded-xl bg-[#F8F9FA] p-5 text-[13px]">아직 인수받은 업무가 없습니다.</div>');
+   const all=(await load()).filter(r=>r.requesterId===personId);
+   const actualKeys=new Set(all.filter(r=>r.verificationMethod!=='manager_assignment').map(r=>r.workId+'::'+r.sourceId));
+   const rows=all.filter(r=>r.verificationMethod!=='manager_assignment'||!actualKeys.has(r.workId+'::'+r.sourceId));
+   panel('인수받은 업무',rows.length?rows.map(r=>{
+    const assigned=r.verificationMethod==='manager_assignment';
+    const badge=assigned?'<span class="rounded-xl bg-[#F2F4F6] px-3 py-2 text-[12px] font-bold text-[#4E5968]">관리자 배정</span>':approvalBadge(r.status);
+    const canRequest=assigned&&Object.values(PERSON_IDS).includes(r.sourceId);
+    return '<div class="mb-3 rounded-2xl border border-[#E5E8EB] p-4"><div class="flex items-center justify-between gap-2"><b>'+safe(r.owner)+'님의 업무</b>'+badge+'</div><div class="mt-2 text-[13px]">'+safe(r.title)+'</div>'+
+      (r.status==='approved'?'<button data-open="'+safe(r.id)+'" class="mt-3 rounded-xl bg-[#3182F6] px-4 py-2 text-[12px] font-bold text-white">이어받은 업무 보기</button>':'')+
+      (canRequest?'<button data-request="'+safe(r.id)+'" class="ml-2 mt-3 rounded-xl border border-[#3182F6] px-4 py-2 text-[12px] font-bold text-[#3182F6]">'+safe(r.owner)+'님께 승인 요청</button>':'')+'</div>';
+   }).join(''):'<div class="rounded-xl bg-[#F8F9FA] p-5 text-[13px]">아직 인수받은 업무가 없습니다.</div>');
    el('handover-demo-panel').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>viewWork(b.dataset.open));
+   el('handover-demo-panel').querySelectorAll('[data-request]').forEach(b=>b.onclick=()=>requestAssignedWork(b.dataset.request,b));
   }catch(e){message(e.message)}
+ }
+ async function requestAssignedWork(id,button){
+  button.disabled=true;
+  try{
+   const row=(await load()).find(r=>r.id===id&&r.verificationMethod==='manager_assignment'&&r.requesterId===PERSON_IDS[actor]);
+   if(!row||!Object.values(PERSON_IDS).includes(row.sourceId))throw new Error('승인 요청 대상을 확인할 수 없습니다.');
+   const result=await api('/bulk','POST',{requester_id:row.requesterId,source_person_id:row.sourceId,work_ids:[row.workId]});
+   await received();
+   message(result.created?'승인 요청을 보냈습니다. '+row.owner+'님의 승인을 기다립니다.':'이미 보낸 승인 요청이 있습니다.');
+  }catch(error){message(error.message);}
+  finally{button.disabled=false;}
  }
   async function viewWork(id){
   let r;try{r=(await load()).find(x=>x.id===id&&x.status==='approved'&&x.requesterId===PERSON_IDS[actor]);}

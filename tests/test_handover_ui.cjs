@@ -52,6 +52,23 @@ const html=fs.readFileSync('frontend/index.html','utf8');
  finishBulk({approved:1,skipped:1});await bulk;
  assert(!approvalButton.disabled);assert.equal(refreshed,1);
  assert(messages[0].includes('1건 승인 완료'));assert(messages[0].includes('1건 제외'));
+ // Database person names replace raw IDs, and a manager grant can create a real approval request.
+ const loadCode=admin.slice(admin.indexOf(' async function load(){'),admin.indexOf(' async function updateInboxBadge'));
+ const named={actor:'원이정',PERSON_IDS:{'원이정':'WON','김지수':'KIM'},verifiedMode:false,managerApprovals:()=>({}),window:{},api:async()=>({
+  person_names:{U00018:'아이유',WON:'원이정'},requests:[{request_id:'assignment-1',requester_id:'WON',source_person_id:'U00018',work_id:'W1',status:'approved',verification_method:'manager_assignment'}]
+ })};
+ vm.runInNewContext(loadCode,named);const namedRows=await named.load();
+ assert.equal(namedRows[0].owner,'아이유');assert.equal(namedRows[0].verificationMethod,'manager_assignment');
+ const requestAssignedCode=admin.slice(admin.indexOf(' async function requestAssignedWork('),admin.indexOf('  async function viewWork('));
+ const assignedPosts=[];
+ const assignedContext={actor:'원이정',PERSON_IDS:{'원이정':'WON','김지수':'KIM'},
+  load:async()=>[{id:'assignment-1',requesterId:'WON',sourceId:'KIM',owner:'김지수',workId:'W1',verificationMethod:'manager_assignment'}],
+  api:async(path,method,body)=>{assignedPosts.push({path,method,body});return {created:1}},
+  received:async()=>{},message:()=>{}};
+ vm.runInNewContext(requestAssignedCode,assignedContext);
+ await assignedContext.requestAssignedWork('assignment-1',{disabled:false});
+ assert.equal(assignedPosts.length,1);assert.equal(assignedPosts[0].path,'/bulk');
+ assert.deepEqual(assignedPosts[0].body.work_ids,['W1']);
  // Display grammar preserves actor labels, future intent and negative polarity.
  const nominal=html.slice(html.indexOf('function nominalizeTimelineText('),html.indexOf('function timelineItems('));const grammar={};vm.runInNewContext(nominal,grammar);
  for(const [input,expected] of [['김지수 · 국내 인증 수치를 확정하다','김지수 · 국내 인증 수치를 확정'],['확인되는 대로 연락하다','확인되는 대로 연락'],['원고를 수정하고 있습니다.','원고를 수정 중'],['자료를 공유할 예정입니다.','자료를 공유 예정'],['자료를 배포하지 않다','자료를 배포하지 않음'],['원고를 확정해야 합니다','원고를 확정 필요']])assert.equal(grammar.nominalizeTimelineText(input),expected);

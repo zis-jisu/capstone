@@ -70,7 +70,8 @@ class HandoverManagementTests(unittest.TestCase):
                 with self.subTest(role=role):
                     path = f'/api/{role}/assignments'
                     self.assertEqual(self.client.post(path, json=body).status_code, 403)
-                    row = {'task_id': 'T1', 'assignee_id': 'RECIPIENT', 'assigned_by': actor}
+                    row = {'task_id': 'T1', 'assignee_id': 'RECIPIENT',
+                           'assigned_by': actor, 'source_person_id': 'SOURCE', 'work_id': 'W1'}
                     with patch.object(demo, '_db_assignments', side_effect=[[row], [], [row]]) as storage:
                         result = self.client.post(path, json=body, headers=headers)
                         retry = self.client.post(path, json=body, headers=headers)
@@ -78,3 +79,19 @@ class HandoverManagementTests(unittest.TestCase):
                     self.assertEqual(result.json()['task_ids'], ['T1'])
                     self.assertEqual(retry.json(), result.json())
                     self.assertEqual(storage.call_args_list[0].kwargs['rows'], [row])
+
+    def test_handover_list_resolves_manager_assignment_names(self):
+        row = {'request_id': 'assignment-1', 'requester_id': 'WON',
+               'source_person_id': 'U00018', 'work_id': 'W1',
+               'status': 'approved', 'verification_method': 'manager_assignment'}
+        mock_store = unittest.mock.Mock()
+        mock_store.request.return_value = [{'person_id': 'U00018', 'name': '아이유'},
+                                            {'person_id': 'WON', 'name': '원이정'}]
+        with patch.object(demo, '_handover_db', return_value=[]), \
+                patch.object(demo, '_manager_assignment_grants', return_value=[row]), \
+                patch.object(demo, '_frontend_store', return_value=mock_store), \
+                patch.object(demo, 'SupabaseStore', return_value=mock_store):
+            result = self.client.get('/api/demo/handover-requests', params={'recipient_id': 'WON'})
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.json()['requests'], [row])
+        self.assertEqual(result.json()['person_names']['U00018'], '아이유')
